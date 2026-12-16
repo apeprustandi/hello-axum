@@ -1,1 +1,5 @@
 /target
+/dist
+Cargo.lock
+assets/app.css
+node_modules
