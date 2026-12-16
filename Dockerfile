@@ -19,7 +19,10 @@ RUN cargo build --release -p server
 WORKDIR /app/app
 RUN trunk build --release --filehash false --dist ../dist
 WORKDIR /app
-RUN ./node_modules/.bin/tailwindcss -i ./styles/input.css -o ./assets/app.css --minify
+# Tailwind HARUS dijalankan lewat Bun: binary CLI-nya punya shebang
+# `#!/usr/bin/env node`, dan image rust:bookworm tidak punya Node,
+# sehingga eksekusi langsung gagal exit 127 (Portainer 17 Des 04:23).
+RUN bun x tailwindcss -i ./styles/input.css -o ./assets/app.css --minify
 
 FROM debian:bookworm-slim
 RUN apt-get update \
