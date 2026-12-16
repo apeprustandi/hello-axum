@@ -1,16 +1,13 @@
 # syntax=docker/dockerfile:1
 FROM rust:bookworm AS builder
 WORKDIR /app
-# Trunk (prebuilt, tanpa compile) + Bun (untuk Tailwind CLI) + webp (cwebp)
+# Trunk (prebuilt, tanpa compile) + Bun (untuk Tailwind CLI)
 RUN rustup target add wasm32-unknown-unknown \
     && curl -sL -o /tmp/trunk.tar.gz https://github.com/trunk-rs/trunk/releases/download/v0.22.2/trunk-x86_64-unknown-linux-gnu.tar.gz \
     && tar --no-same-owner -xzf /tmp/trunk.tar.gz -C /usr/local/bin trunk \
     && rm /tmp/trunk.tar.gz \
     && curl -fsSL https://bun.sh/install | bash \
-    && ln -s /root/.bun/bin/bun /usr/local/bin/bun \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends webp \
-    && rm -rf /var/lib/apt/lists/*
+    && ln -s /root/.bun/bin/bun /usr/local/bin/bun
 ENV PATH="/root/.bun/bin:$PATH"
 COPY Cargo.toml package.json bun.lock ./
 COPY server ./server
@@ -21,13 +18,10 @@ COPY assets ./assets
 # - Font Plus Jakarta Sans self-hosted: SATU file variable font (sumbu wght
 #   200-800) mencakup semua weight; Google menyajikan URL yang sama untuk
 #   tiap weight, jadi cukup satu file, bukan lima.
-# - Gambar WebP hasil konversi dari JPG (lebih kecil, tetap tajam).
+# - Gambar WebP final SUDAH di-commit di assets/ (dibuat lokal dengan Pillow,
+#   hero 640x480 + menu 400x400) — tidak lagi dikonversi saat build.
 RUN mkdir -p assets/fonts \
-    && curl -fsSL -o assets/fonts/plus-jakarta-sans.woff2 https://fonts.gstatic.com/s/plusjakartasans/v12/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yw.woff2 \
-    && cwebp -q 80 -resize 800 0 assets/hero.jpg -o assets/hero.webp \
-    && cwebp -q 80 -resize 720 0 assets/bakso-urat.jpg -o assets/bakso-urat.webp \
-    && cwebp -q 80 -resize 720 0 assets/bakso-telur.jpg -o assets/bakso-telur.webp \
-    && cwebp -q 80 -resize 720 0 assets/mie-ayam-bakso.jpg -o assets/mie-ayam-bakso.webp
+    && curl -fsSL -o assets/fonts/plus-jakarta-sans.woff2 https://fonts.gstatic.com/s/plusjakartasans/v12/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yw.woff2
 RUN bun install
 RUN cargo build --release -p server
 WORKDIR /app/app

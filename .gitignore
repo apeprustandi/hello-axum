@@ -3,5 +3,4 @@
 Cargo.lock
 assets/app.css
 assets/fonts/
-assets/*.webp
 node_modules

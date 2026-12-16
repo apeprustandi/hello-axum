@@ -115,7 +115,7 @@ fn Navbar(cart_count: Memo<u32>, cart_open: RwSignal<bool>) -> impl IntoView {
                     <span class="flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-xl font-extrabold text-white">"B"</span>
                     <span class="leading-tight">
                         <span class="block text-lg font-extrabold tracking-tight">Bakso Pak Amin</span>
-                        <span class="block text-xs font-medium text-stone-500">Bakso sapi asli sejak 2004</span>
+                        <span class="block text-xs font-medium text-stone-600">Bakso sapi asli sejak 2004</span>
                     </span>
                 </a>
                 <nav class="hidden items-center gap-7 text-sm font-semibold text-stone-700 md:flex">
@@ -183,14 +183,14 @@ fn Hero() -> impl IntoView {
             </div>
             <div class="reveal relative">
                 <div class="overflow-hidden rounded-[2rem] shadow-2xl shadow-orange-900/20">
-                    <img src="/assets/hero.webp" alt="Semangkuk bakso Pak Amin" fetchpriority="high" width="800" height="600" class="h-80 w-full object-cover sm:h-96 lg:h-[28rem]" />
+                    <img src="/assets/hero.webp" alt="Semangkuk bakso Pak Amin" fetchpriority="high" width="640" height="480" class="h-80 w-full object-cover sm:h-96 lg:h-[28rem]" />
                 </div>
                 <div class="animate-float absolute -left-3 top-8 rounded-2xl bg-white px-4 py-3 shadow-xl sm:-left-6">
-                    <p class="text-xs font-semibold text-stone-500">"Kuah kaldu"</p>
+                    <p class="text-xs font-semibold text-stone-600">"Kuah kaldu"</p>
                     <p class="text-sm font-extrabold">"Direbus 8 jam"</p>
                 </div>
                 <div class="animate-float-slow absolute -bottom-4 right-4 rounded-2xl bg-white px-4 py-3 shadow-xl">
-                    <p class="text-xs font-semibold text-stone-500">"Harga mulai"</p>
+                    <p class="text-xs font-semibold text-stone-600">"Harga mulai"</p>
                     <p class="text-sm font-extrabold text-brand-600">"Rp5.000"</p>
                 </div>
             </div>
@@ -228,7 +228,7 @@ fn StatCounter(target: u32, suffix: &'static str, label: &'static str, #[prop(op
                 {text}
                 <span class="text-brand-600">{suffix}</span>
             </p>
-            <p class="mt-1 text-xs font-medium text-stone-500">{label}</p>
+            <p class="mt-1 text-xs font-medium text-stone-600">{label}</p>
         </div>
     }
 }
@@ -270,7 +270,7 @@ fn Keunggulan() -> impl IntoView {
         <section id="tentang" class="mx-auto max-w-6xl px-4 py-16">
             <div class="reveal text-center">
                 <h2 class="text-3xl font-extrabold tracking-tight sm:text-4xl">"Kenapa Bakso Pak Amin?"</h2>
-                <p class="mx-auto mt-3 max-w-xl text-stone-600">"Resep keluarga sejak 2004, dipertahankan turun-temurun tanpa kompromi soal rasa."</p>
+                <p class="mx-auto mt-3 max-w-xl text-stone-700">"Resep keluarga sejak 2004, dipertahankan turun-temurun tanpa kompromi soal rasa."</p>
             </div>
             <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 {feats.into_iter().enumerate().map(|(i, (title, desc))| view! {
@@ -340,7 +340,7 @@ fn MenuCard(item: MenuItem, cart: RwSignal<HashMap<u32, u32>>, show_toast: impl 
             <div class="relative h-48">
                 {match item.img {
                     Some(src) => view! {
-                        <img src=src alt=item.name loading="lazy" decoding="async" width="720" height="720" class="h-full w-full object-cover" />
+                        <img src=src alt=item.name loading="lazy" decoding="async" width="400" height="400" class="h-full w-full object-cover" />
                     }.into_any(),
                     None => view! {
                         <div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-600 via-red-500 to-amber-500">
@@ -389,7 +389,7 @@ fn MenuCard(item: MenuItem, cart: RwSignal<HashMap<u32, u32>>, show_toast: impl 
                             "+ Tambah"
                         </button>
                     </Show>
-                    <span class="text-xs font-semibold text-stone-500">{move || if qty() > 0 { format!("Subtotal {}", format_rp(item.price * qty())) } else { String::new() }}</span>
+                    <span class="text-xs font-semibold text-stone-600">{move || if qty() > 0 { format!("Subtotal {}", format_rp(item.price * qty())) } else { String::new() }}</span>
                 </div>
             </div>
         </article>
@@ -445,11 +445,15 @@ fn Testimoni() -> impl IntoView {
                 </div>
                 <div class="mt-6 flex justify-center gap-2">
                     {TESTIMONIALS.iter().enumerate().map(|(i, _)| view! {
+                        // Area sentuh 24x24 px (dot visual tetap 10 px di dalamnya)
+                        // agar lolos audit target sentuh Lighthouse.
                         <button
                             on:click=move |_| set_idx.set(i)
-                            class=move || if idx.get() == i { "h-2.5 w-8 rounded-full bg-amber-400 transition-all" } else { "h-2.5 w-2.5 rounded-full bg-white/40 transition-all" }
+                            class=move || if idx.get() == i { "flex h-6 w-10 items-center justify-center" } else { "flex h-6 w-6 items-center justify-center" }
                             aria-label=format!("Testimoni {}", i + 1)
-                        />
+                        >
+                            <span class=move || if idx.get() == i { "h-2.5 w-8 rounded-full bg-amber-400 transition-all" } else { "h-2.5 w-2.5 rounded-full bg-white/40 transition-all" } />
+                        </button>
                     }).collect::<Vec<_>>()}
                 </div>
             </div>
@@ -497,8 +501,8 @@ fn Footer() -> impl IntoView {
         <footer class="border-t border-orange-100 bg-white py-8">
             <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-center sm:flex-row sm:text-left">
                 <p class="text-sm font-bold">"Bakso Pak Amin"</p>
-                <p class="text-xs text-stone-500">"Bakso sapi asli sejak 2004 · Dibuat segar setiap pagi"</p>
-                <p class="text-xs text-stone-500">"© 2026 Bakso Pak Amin"</p>
+                <p class="text-xs text-stone-600">"Bakso sapi asli sejak 2004 · Dibuat segar setiap pagi"</p>
+                <p class="text-xs text-stone-600">"© 2026 Bakso Pak Amin"</p>
             </div>
         </footer>
     }
@@ -555,7 +559,7 @@ fn CartDrawer(cart: RwSignal<HashMap<u32, u32>>, cart_total: Memo<u32>, cart_ope
                                 <div class="py-16 text-center">
                                     <p class="text-4xl">"🍜"</p>
                                     <p class="mt-4 font-bold">"Keranjang masih kosong"</p>
-                                    <p class="mt-1 text-sm text-stone-500">"Yuk pilih menu favoritmu di atas."</p>
+                                    <p class="mt-1 text-sm text-stone-600">"Yuk pilih menu favoritmu di atas."</p>
                                 </div>
                             }
                         >
@@ -564,7 +568,7 @@ fn CartDrawer(cart: RwSignal<HashMap<u32, u32>>, cart_total: Memo<u32>, cart_ope
                                     <li class="flex items-center justify-between gap-3 rounded-2xl bg-cream p-3">
                                         <div>
                                             <p class="text-sm font-bold">{name_of(id)}</p>
-                                            <p class="text-xs text-stone-500">{format!("{} / porsi", format_rp(price_of(id)))}</p>
+                                            <p class="text-xs text-stone-600">{format!("{} / porsi", format_rp(price_of(id)))}</p>
                                         </div>
                                         <div class="flex items-center gap-2">
                                             <button
