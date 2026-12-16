@@ -1,10 +1,51 @@
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use serde::Deserialize;
 use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::JsFuture;
 
 // Nomor WhatsApp pemesanan (ganti dengan nomor asli Bakso Pak Amin)
 const WA_NUMBER: &str = "6281234567890";
+
+// Ekstensi yang dicek di /domain — sama seperti server (16 TLD Vercel).
+const EXTS: &[&str] = &[
+    ".agency", ".app", ".co", ".company", ".dev", ".digital", ".info", ".live", ".online", ".pro",
+    ".site", ".space", ".store", ".studio", ".tech", ".website",
+];
+
+// Kurs perkiraan USD -> IDR untuk estimasi harga (ditampilkan dengan
+// label "perkiraan" supaya tidak dikira harga resmi).
+const USD_IDR: f64 = 16500.0;
+
+#[derive(Clone, PartialEq, Deserialize)]
+struct DomainResult {
+    domain: String,
+    tld: String,
+    available: bool,
+    premium: bool,
+    price: Option<f64>,
+    renewal_price: Option<f64>,
+}
+
+#[derive(Clone, PartialEq, Deserialize)]
+struct CheckResponse {
+    query: String,
+    cached: bool,
+    results: Vec<DomainResult>,
+}
+
+fn format_usd(n: f64) -> String {
+    if n.fract() == 0.0 {
+        format!("${:.0}", n)
+    } else {
+        format!("${:.2}", n)
+    }
+}
+
+fn format_idr_estimate(usd: f64) -> String {
+    format_rp((usd * USD_IDR).round() as u32)
+}
 
 // Versi URL gambar (?v=...). Naikkan tiap kali file gambar di assets/
 // diganti, supaya browser + edge cache tidak menyajikan gambar lama
@@ -71,6 +112,15 @@ pub fn start() {
 
 #[component]
 pub fn App() -> impl IntoView {
+    // Routing sederhana berdasarkan pathname: /domain menampilkan
+    // pemeriksa domain, selain itu landing page bakso. Navigasi antar
+    // halaman memakai link biasa (full reload) supaya tidak perlu
+    // menambah crate router ke bundle WASM.
+    let is_domain = web_sys::window()
+        .and_then(|w| w.location().pathname().ok())
+        .map(|p| p == "/domain" || p.starts_with("/domain/"))
+        .unwrap_or(false);
+
     let cart = RwSignal::new(HashMap::<u32, u32>::new());
     let cart_open = RwSignal::new(false);
     let toast = RwSignal::new(String::new());
@@ -89,19 +139,27 @@ pub fn App() -> impl IntoView {
     };
 
     view! {
-        <Navbar cart_count=cart_count cart_open=cart_open />
+        <Navbar cart_count=cart_count cart_open=cart_open is_domain=is_domain />
         <main>
-            <Hero />
-            <Marquee />
-            <Keunggulan />
-            <MenuSection cart=cart show_toast=show_toast />
-            <CaraPesan />
-            <Testimoni />
-            <Lokasi />
+            {if is_domain {
+                view! { <DomainChecker /> }.into_any()
+            } else {
+                view! {
+                    <Hero />
+                    <Marquee />
+                    <Keunggulan />
+                    <MenuSection cart=cart show_toast=show_toast />
+                    <CaraPesan />
+                    <Testimoni />
+                    <Lokasi />
+                }.into_any()
+            }}
         </main>
         <Footer />
-        <CartButton cart_count=cart_count cart_total=cart_total cart_open=cart_open />
-        <CartDrawer cart=cart cart_total=cart_total cart_open=cart_open />
+        <Show when=move || !is_domain>
+            <CartButton cart_count=cart_count cart_total=cart_total cart_open=cart_open />
+            <CartDrawer cart=cart cart_total=cart_total cart_open=cart_open />
+        </Show>
         <Show when=move || !toast.get().is_empty()>
             <div class="fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white shadow-xl">
                 {move || toast.get()}
@@ -111,13 +169,15 @@ pub fn App() -> impl IntoView {
 }
 
 #[component]
-fn Navbar(cart_count: Memo<u32>, cart_open: RwSignal<bool>) -> impl IntoView {
+fn Navbar(cart_count: Memo<u32>, cart_open: RwSignal<bool>, is_domain: bool) -> impl IntoView {
     let menu_open = RwSignal::new(false);
-    let links = [("Beranda", "#beranda"), ("Menu", "#menu"), ("Tentang", "#tentang"), ("Testimoni", "#testimoni"), ("Kontak", "#kontak")];
+    // Link anchor ditulis absolut ("/#menu") supaya tetap benar saat
+    // diklik dari halaman /domain.
+    let links = [("Beranda", "/"), ("Menu", "/#menu"), ("Tentang", "/#tentang"), ("Testimoni", "/#testimoni"), ("Kontak", "/#kontak"), ("Cek Domain", "/domain")];
     view! {
         <header class="sticky top-0 z-50 border-b border-orange-100 bg-cream/90 backdrop-blur">
             <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-                <a href="#beranda" class="flex items-center gap-2.5">
+                <a href="/" class="flex items-center gap-2.5">
                     <span class="flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-xl font-extrabold text-white">"B"</span>
                     <span class="leading-tight">
                         <span class="block text-lg font-extrabold tracking-tight">Bakso Pak Amin</span>
@@ -125,20 +185,25 @@ fn Navbar(cart_count: Memo<u32>, cart_open: RwSignal<bool>) -> impl IntoView {
                     </span>
                 </a>
                 <nav class="hidden items-center gap-7 text-sm font-semibold text-stone-700 md:flex">
-                    {links.into_iter().map(|(label, href)| view! {
-                        <a href=href class="transition hover:text-brand-600">{label}</a>
+                    {links.into_iter().map(|(label, href)| {
+                        let active = (href == "/domain" && is_domain) || (href == "/" && !is_domain);
+                        view! {
+                            <a href=href class="transition hover:text-brand-600" class:text-brand-600=active>{label}</a>
+                        }
                     }).collect::<Vec<_>>()}
                 </nav>
                 <div class="flex items-center gap-2">
-                    <button
-                        on:click=move |_| cart_open.set(true)
-                        class="relative flex items-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-brand-600/25 transition hover:bg-brand-700"
-                    >
-                        "Keranjang"
-                        <span class="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-extrabold text-brand-700">
-                            {move || cart_count.get()}
-                        </span>
-                    </button>
+                    <Show when=move || !is_domain>
+                        <button
+                            on:click=move |_| cart_open.set(true)
+                            class="relative flex items-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-brand-600/25 transition hover:bg-brand-700"
+                        >
+                            "Keranjang"
+                            <span class="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-xs font-extrabold text-brand-700">
+                                {move || cart_count.get()}
+                            </span>
+                        </button>
+                    </Show>
                     <button
                         on:click=move |_| menu_open.update(|v| *v = !*v)
                         class="rounded-full border border-stone-200 bg-white px-3 py-2 text-sm font-bold md:hidden"
@@ -155,6 +220,298 @@ fn Navbar(cart_count: Memo<u32>, cart_open: RwSignal<bool>) -> impl IntoView {
                 </nav>
             </div>
         </header>
+    }
+}
+
+#[component]
+fn DomainChecker() -> impl IntoView {
+    let (input, set_input) = signal(String::new());
+    let (results, set_results) = signal(Option::<CheckResponse>::None);
+    let (loading, set_loading) = signal(false);
+    let (error, set_error) = signal(Option::<String>::None);
+    let (only_available, set_only_available) = signal(false);
+    let (copied, set_copied) = signal(Option::<String>::None);
+
+    let do_search = move |name: String| {
+        let name = name.trim().to_lowercase();
+        let name = name.split('.').next().unwrap_or("").to_string();
+        if name.is_empty()
+            || name.len() > 63
+            || name.starts_with('-')
+            || name.ends_with('-')
+            || !name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        {
+            set_error.set(Some(
+                "Nama tidak valid. Pakai huruf, angka, dan tanda hubung saja (contoh: baksoamin)."
+                    .to_string(),
+            ));
+            return;
+        }
+        set_loading.set(true);
+        set_error.set(None);
+        spawn_local(async move {
+            let url = format!("/api/domain/check?domain={}", urlencoding::encode(&name));
+            let resp = gloo_net::http::Request::get(&url).send().await;
+            match resp {
+                Ok(r) if r.ok() => match r.json::<CheckResponse>().await {
+                    Ok(data) => set_results.set(Some(data)),
+                    Err(_) => set_error.set(Some(
+                        "Respons server tidak bisa dibaca. Coba lagi.".to_string(),
+                    )),
+                },
+                Ok(_) => set_error.set(Some(
+                    "Server mengembalikan error. Coba lagi sebentar.".to_string(),
+                )),
+                Err(_) => set_error.set(Some(
+                    "Tidak bisa menghubungi server. Periksa koneksimu lalu coba lagi.".to_string(),
+                )),
+            }
+            set_loading.set(false);
+        });
+    };
+
+    // Bila dibuka dengan ?domain=nama, isi input dan langsung cari.
+    Effect::new(move |_| {
+        if let Some(window) = web_sys::window() {
+            if let Ok(search) = window.location().search() {
+                for pair in search.trim_start_matches('?').split('&') {
+                    if let Some((k, v)) = pair.split_once('=') {
+                        if k == "domain" {
+                            if let Ok(name) = urlencoding::decode(v) {
+                                let name = name.into_owned();
+                                if !name.is_empty() {
+                                    set_input.set(name.clone());
+                                    do_search(name);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    let visible = move || {
+        results
+            .get()
+            .map(|r| {
+                r.results
+                    .into_iter()
+                    .filter(|d| !only_available.get() || d.available)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
+    };
+    let summary = move || {
+        results.get().map(|r| {
+            let avail: Vec<&DomainResult> = r.results.iter().filter(|d| d.available && !d.premium).collect();
+            let cheapest = avail
+                .iter()
+                .filter_map(|d| d.price)
+                .fold(f64::MAX, f64::min);
+            let cheapest_text = if cheapest == f64::MAX {
+                String::new()
+            } else {
+                format!(" · termurah {}", format_usd(cheapest))
+            };
+            format!(
+                "{} dari {} tersedia{}",
+                avail.len(),
+                r.results.len(),
+                cheapest_text
+            )
+        })
+    };
+
+    let copy_domain = move |domain: String| {
+        let d = domain.clone();
+        spawn_local(async move {
+            let mut ok = false;
+            if let Some(window) = web_sys::window() {
+                let clipboard = window.navigator().clipboard();
+                if JsFuture::from(clipboard.write_text(&d)).await.is_ok() {
+                    ok = true;
+                }
+            }
+            if ok {
+                set_copied.set(Some(d.clone()));
+                let d2 = d;
+                spawn_local(async move {
+                    gloo_timers::future::TimeoutFuture::new(1500).await;
+                    set_copied.update(|c| {
+                        if *c == Some(d2.clone()) {
+                            *c = None;
+                        }
+                    });
+                });
+            }
+        });
+    };
+
+    view! {
+        <section class="mx-auto max-w-4xl px-4 pb-20 pt-12 md:pt-16">
+            <div class="reveal text-center">
+                <span class="inline-flex items-center gap-2 rounded-full bg-brand-100 px-4 py-1.5 text-xs font-bold text-brand-700">
+                    "16 ekstensi dicek sekaligus"
+                </span>
+                <h1 class="mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl">
+                    "Cek Domain"
+                </h1>
+                <p class="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-stone-600">
+                    "Ketik nama yang kamu mau — kami cek ketersediaannya di 16 ekstensi, lengkap dengan harga tahun pertama dan perpanjangan."
+                </p>
+            </div>
+
+            <form
+                class="reveal mx-auto mt-8 flex max-w-xl flex-col gap-3 sm:flex-row"
+                on:submit=move |ev| {
+                    ev.prevent_default();
+                    do_search(input.get());
+                }
+            >
+                <input
+                    type="text"
+                    prop:value=move || input.get()
+                    on:input=move |ev| set_input.set(event_target_value(&ev))
+                    placeholder="contoh: baksoamin"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck=false
+                    aria-label="Nama domain yang dicek"
+                    class="flex-1 rounded-full border-2 border-stone-200 bg-white px-5 py-3.5 text-base font-semibold outline-none transition focus:border-brand-600"
+                />
+                <button
+                    type="submit"
+                    disabled=move || loading.get()
+                    class="rounded-full bg-brand-600 px-8 py-3.5 text-sm font-bold text-white shadow-xl shadow-brand-600/30 transition hover:bg-brand-700 disabled:opacity-60"
+                >
+                    {move || if loading.get() { "Mengecek…" } else { "Cek Domain" }}
+                </button>
+            </form>
+
+            <div class="mt-5 flex flex-wrap justify-center gap-2">
+                {EXTS.iter().map(|e| view! {
+                    <span class="rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-stone-700">{*e}</span>
+                }).collect::<Vec<_>>()}
+            </div>
+
+            <Show when=move || error.get().is_some()>
+                <div class="mx-auto mt-8 max-w-xl rounded-3xl border border-red-200 bg-red-50 p-5 text-center">
+                    <p class="text-sm font-bold text-red-700">{move || error.get().unwrap_or_default()}</p>
+                    <button
+                        on:click=move |_| do_search(input.get())
+                        class="mt-3 rounded-full bg-red-600 px-5 py-2 text-sm font-bold text-white hover:bg-red-700"
+                    >
+                        "Coba Lagi"
+                    </button>
+                </div>
+            </Show>
+
+            <Show when=move || loading.get()>
+                <div class="mt-10 text-center">
+                    <p class="text-sm font-semibold text-stone-600">"Mengecek 16 ekstensi di Vercel…"</p>
+                    <div class="mt-6 grid gap-4 sm:grid-cols-2">
+                        {(0..6).map(|_| view! {
+                            <div class="animate-pulse rounded-3xl border border-orange-100 bg-white p-5">
+                                <div class="h-5 w-2/3 rounded bg-stone-200"></div>
+                                <div class="mt-3 h-4 w-1/3 rounded bg-stone-200"></div>
+                            </div>
+                        }).collect::<Vec<_>>()}
+                    </div>
+                </div>
+            </Show>
+
+            <Show when=move || results.get().is_some() && !loading.get()>
+                <div class="mt-10">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <p class="text-base font-extrabold">
+                            {move || summary().unwrap_or_default()}
+                            {move || results.get().map(|r| if r.cached { " · dari cache" } else { "" }).unwrap_or("")}
+                        </p>
+                        <label class="flex cursor-pointer items-center gap-2 text-sm font-semibold text-stone-700">
+                            <input
+                                type="checkbox"
+                                prop:checked=move || only_available.get()
+                                on:change=move |ev| set_only_available.set(event_target_checked(&ev))
+                                class="h-4 w-4 accent-red-600"
+                            />
+                            "Hanya yang tersedia"
+                        </label>
+                    </div>
+                    <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                        <For
+                            each=visible
+                            key=|d| d.domain.clone()
+                            children=move |d| {
+                                let domain = StoredValue::new(d.domain.clone());
+                                let domain_for_check = d.domain.clone();
+                                let is_copied = Memo::new(move |_| {
+                                    copied.get() == Some(domain_for_check.clone())
+                                });
+                                view! {
+                                    <article class="rounded-3xl border border-orange-100 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div>
+                                                <p class="text-base font-extrabold leading-snug break-all">{d.domain.clone()}</p>
+                                                <p class="mt-1 text-xs font-semibold text-stone-600">{d.tld.clone()}</p>
+                                            </div>
+                                            {if d.available && !d.premium {
+                                                view! { <span class="whitespace-nowrap rounded-full bg-green-100 px-3 py-1 text-xs font-extrabold text-green-800">"Tersedia"</span> }.into_any()
+                                            } else if d.premium {
+                                                view! { <span class="whitespace-nowrap rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-800">"Premium"</span> }.into_any()
+                                            } else {
+                                                view! { <span class="whitespace-nowrap rounded-full bg-stone-200 px-3 py-1 text-xs font-extrabold text-stone-700">"Terpakai"</span> }.into_any()
+                                            }}
+                                        </div>
+                                        <div class="mt-4 flex items-end justify-between gap-3">
+                                            <div>
+                                                {match (d.price, d.renewal_price) {
+                                                    (Some(p), Some(r)) => view! {
+                                                        <p class="text-lg font-extrabold text-brand-600">{format_usd(p)}<span class="text-xs font-semibold text-stone-600">" /thn pertama"</span></p>
+                                                        <p class="mt-0.5 text-xs text-stone-600">{format!("Perpanjang {}/thn · ≈ {}*", format_usd(r), format_idr_estimate(p))}</p>
+                                                    }.into_any(),
+                                                    (Some(p), None) => view! {
+                                                        <p class="text-lg font-extrabold text-brand-600">{format_usd(p)}<span class="text-xs font-semibold text-stone-600">" /thn pertama"</span></p>
+                                                        <p class="mt-0.5 text-xs text-stone-600">{format!("≈ {}*", format_idr_estimate(p))}</p>
+                                                    }.into_any(),
+                                                    _ => view! {
+                                                        <p class="text-sm font-semibold text-stone-600">"Harga tidak ditampilkan"</p>
+                                                    }.into_any(),
+                                                }}
+                                            </div>
+                                            <Show when=move || d.available && !d.premium>
+                                                <button
+                                                    on:click=move |_| copy_domain(domain.get_value())
+                                                    class="rounded-full bg-stone-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
+                                                >
+                                                    {move || if is_copied.get() { "Disalin ✓" } else { "Salin" }}
+                                                </button>
+                                            </Show>
+                                        </div>
+                                    </article>
+                                }
+                            }
+                        />
+                    </div>
+                    <p class="mt-6 text-center text-xs text-stone-600">
+                        "* Estimasi rupiah memakai kurs perkiraan Rp16.500 per dolar. Harga asli dalam dolar AS, sesuai Vercel Registrar."
+                    </p>
+                    <p class="mt-2 text-center text-xs text-stone-600">
+                        "Ekstensi .app, .dev, .online, .site, .space, .store, .tech, dan .website bisa diklaim gratis dengan slot Pro Vercel."
+                    </p>
+                </div>
+            </Show>
+
+            <Show when=move || results.get().is_none() && !loading.get() && error.get().is_none()>
+                <div class="mx-auto mt-10 max-w-xl rounded-3xl border border-orange-100 bg-white p-6 text-center shadow-sm">
+                    <p class="text-3xl">"🔍"</p>
+                    <p class="mt-3 font-bold">"Belum ada pencarian"</p>
+                    <p class="mt-1 text-sm leading-relaxed text-stone-600">
+                        "Coba nama usahamu, nama panggilan, atau kata yang mudah diingat. Nama yang pendek dan tanpa angka biasanya paling cepat laku."
+                    </p>
+                </div>
+            </Show>
+        </section>
     }
 }
 

@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{{ title }}</title>
-  <meta name="description" content="Bakso Pak Amin — Bakso sapi asli sejak 2004. Daging sapi pilihan, kuah kaldu 8 jam, tanpa pengawet. Pesan antar via WhatsApp." />
-  <link rel="preload" as="image" href="/assets/hero.webp?v=r3" fetchpriority="high" />
+  <meta name="description" content="{{ description }}" />
+  {% if preload_hero %}<link rel="preload" as="image" href="/assets/hero.webp?v=r3" fetchpriority="high" />{% endif %}
   <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/plus-jakarta-sans.woff2" crossorigin />
   <link rel="modulepreload" href="/pkg/{{ js_file }}" />
   <link rel="preload" href="/pkg/{{ wasm_file }}" as="fetch" type="application/wasm" crossorigin />

@@ -12,9 +12,26 @@ Landing page penjualan Bakso Pak Amin — bakso sapi asli sejak 2004.
 ## Struktur
 
 - `server/` — server Axum + template Askama (`server/templates/index.html`)
-- `app/` — aplikasi Leptos (komponen landing page)
+- `app/` — aplikasi Leptos (komponen landing page + pemeriksa domain)
 - `styles/input.css` — Tailwind v4 + tema & animasi kustom
 - `assets/` — gambar + `app.css` hasil kompilasi Tailwind (dibangun saat build)
+
+## Cek Domain (`/domain`)
+
+Halaman pemeriksa domain, seperti repo `cek-domain-api` tapi lebih lengkap:
+
+- `GET /domain` — halaman interaktif (Leptos)
+- `GET /api/domain/check?domain=<nama>` — API server: memanggil
+  `POST https://api.vercel.com/v1/registrar/domains/search` (tanpa token)
+  untuk 16 ekstensi sekaligus (`.agency` `.app` `.co` `.company` `.dev`
+  `.digital` `.info` `.live` `.online` `.pro` `.site` `.space` `.store`
+  `.studio` `.tech` `.website`), lalu mengembalikan semua hasil —
+  tersedia / terpakai / premium — beserta harga tahun pertama dan
+  perpanjangan (USD) dari Vercel. Hasil diurutkan: tersedia dulu, lalu
+  termurah. Hasil yang sama di-cache 5 menit di memori server.
+- Halaman menampilkan harga + estimasi rupiah (kurs perkiraan Rp16.500),
+  filter "hanya yang tersedia", tombol salin per domain, dan mendukung
+  `?domain=<nama>` untuk pencarian langsung.
 
 ## Jalankan lokal
 
