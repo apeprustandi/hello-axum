@@ -18,15 +18,15 @@ struct MenuItem {
 }
 
 const MENU: &[MenuItem] = &[
-    MenuItem { id: 1, name: "Bakso Urat Jumbo", desc: "Daging sapi urat pilihan, kenyal gurih, porsi besar.", price: 18000, category: "Bakso", img: Some("/assets/bakso-urat.jpg"), badge: Some("Paling Laris") },
-    MenuItem { id: 2, name: "Bakso Telur Asin", desc: "Bakso sapi isi telur asin, gurihnya nendang.", price: 20000, category: "Bakso", img: Some("/assets/bakso-telur.jpg"), badge: Some("Favorit") },
+    MenuItem { id: 1, name: "Bakso Urat Jumbo", desc: "Daging sapi urat pilihan, kenyal gurih, porsi besar.", price: 18000, category: "Bakso", img: Some("/assets/bakso-urat.webp"), badge: Some("Paling Laris") },
+    MenuItem { id: 2, name: "Bakso Telur Asin", desc: "Bakso sapi isi telur asin, gurihnya nendang.", price: 20000, category: "Bakso", img: Some("/assets/bakso-telur.webp"), badge: Some("Favorit") },
     MenuItem { id: 3, name: "Bakso Beranak", desc: "Bakso jumbo isi bakso kecil + telur puyuh di dalamnya.", price: 25000, category: "Bakso", img: None, badge: None },
     MenuItem { id: 4, name: "Bakso Iga Sapi", desc: "Iga sapi empuk direbus 8 jam, kuah kaldu pekat.", price: 28000, category: "Bakso", img: None, badge: Some("Premium") },
-    MenuItem { id: 5, name: "Mie Ayam Bakso", desc: "Mie kuning kenyal, ayam kecap, + 3 bakso sapi.", price: 17000, category: "Mie", img: Some("/assets/mie-ayam-bakso.jpg"), badge: None },
-    MenuItem { id: 6, name: "Mie Ayam Bakso Telur", desc: "Mie ayam komplit dengan bakso telur asin.", price: 22000, category: "Mie", img: Some("/assets/mie-ayam-bakso.jpg"), badge: None },
+    MenuItem { id: 5, name: "Mie Ayam Bakso", desc: "Mie kuning kenyal, ayam kecap, + 3 bakso sapi.", price: 17000, category: "Mie", img: Some("/assets/mie-ayam-bakso.webp"), badge: None },
+    MenuItem { id: 6, name: "Mie Ayam Bakso Telur", desc: "Mie ayam komplit dengan bakso telur asin.", price: 22000, category: "Mie", img: Some("/assets/mie-ayam-bakso.webp"), badge: None },
     MenuItem { id: 7, name: "Es Teh Manis", desc: "Teh melati diseduh segar, manisnya pas.", price: 5000, category: "Minuman", img: None, badge: None },
     MenuItem { id: 8, name: "Es Jeruk Peras", desc: "Jeruk peras asli, segar pelepas dahaga.", price: 6000, category: "Minuman", img: None, badge: None },
-    MenuItem { id: 9, name: "Paket Keluarga", desc: "4 porsi bakso + 4 es teh. Hemat buat rame-rame.", price: 85000, category: "Paket", img: Some("/assets/hero.jpg"), badge: Some("Hemat") },
+    MenuItem { id: 9, name: "Paket Keluarga", desc: "4 porsi bakso + 4 es teh. Hemat buat rame-rame.", price: 85000, category: "Paket", img: Some("/assets/hero.webp"), badge: Some("Hemat") },
 ];
 
 const CATEGORIES: &[&str] = &["Semua", "Bakso", "Mie", "Minuman", "Paket"];
@@ -84,13 +84,15 @@ pub fn App() -> impl IntoView {
 
     view! {
         <Navbar cart_count=cart_count cart_open=cart_open />
-        <Hero />
-        <Marquee />
-        <Keunggulan />
-        <MenuSection cart=cart show_toast=show_toast />
-        <CaraPesan />
-        <Testimoni />
-        <Lokasi />
+        <main>
+            <Hero />
+            <Marquee />
+            <Keunggulan />
+            <MenuSection cart=cart show_toast=show_toast />
+            <CaraPesan />
+            <Testimoni />
+            <Lokasi />
+        </main>
         <Footer />
         <CartButton cart_count=cart_count cart_total=cart_total cart_open=cart_open />
         <CartDrawer cart=cart cart_total=cart_total cart_open=cart_open />
@@ -181,7 +183,7 @@ fn Hero() -> impl IntoView {
             </div>
             <div class="reveal relative">
                 <div class="overflow-hidden rounded-[2rem] shadow-2xl shadow-orange-900/20">
-                    <img src="/assets/hero.jpg" alt="Semangkuk bakso Pak Amin" class="h-80 w-full object-cover sm:h-96 lg:h-[28rem]" />
+                    <img src="/assets/hero.webp" alt="Semangkuk bakso Pak Amin" fetchpriority="high" width="800" height="600" class="h-80 w-full object-cover sm:h-96 lg:h-[28rem]" />
                 </div>
                 <div class="animate-float absolute -left-3 top-8 rounded-2xl bg-white px-4 py-3 shadow-xl sm:-left-6">
                     <p class="text-xs font-semibold text-stone-500">"Kuah kaldu"</p>
@@ -338,7 +340,7 @@ fn MenuCard(item: MenuItem, cart: RwSignal<HashMap<u32, u32>>, show_toast: impl 
             <div class="relative h-48">
                 {match item.img {
                     Some(src) => view! {
-                        <img src=src alt=item.name class="h-full w-full object-cover" />
+                        <img src=src alt=item.name loading="lazy" decoding="async" width="720" height="720" class="h-full w-full object-cover" />
                     }.into_any(),
                     None => view! {
                         <div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-600 via-red-500 to-amber-500">
@@ -366,11 +368,13 @@ fn MenuCard(item: MenuItem, cart: RwSignal<HashMap<u32, u32>>, show_toast: impl 
                                     if *e > 0 { *e -= 1; }
                                     if *e == 0 { c.remove(&item.id); }
                                 })
+                                aria-label=format!("Kurangi jumlah {}", item_name)
                                 class="flex h-9 w-9 items-center justify-center rounded-full border border-stone-300 bg-white text-lg font-bold hover:border-brand-600 hover:text-brand-600"
                             >"−"</button>
                             <span class="min-w-6 text-center text-base font-extrabold">{move || qty()}</span>
                             <button
                                 on:click=move |_| cart.update(|c| { *c.entry(item.id).or_insert(0) += 1; })
+                                aria-label=format!("Tambah jumlah {}", item_name)
                                 class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-lg font-bold text-white hover:bg-brand-700"
                             >"+" </button>
                         </div>
@@ -437,7 +441,7 @@ fn Testimoni() -> impl IntoView {
                     <p class="text-5xl font-extrabold text-amber-300">"“"</p>
                     <p class="text-lg leading-relaxed sm:text-xl">{move || current().0}</p>
                     <p class="mt-6 font-bold">{move || current().1}</p>
-                    <p class="text-sm text-red-200">{move || current().2}</p>
+                    <p class="text-sm text-red-100">{move || current().2}</p>
                 </div>
                 <div class="mt-6 flex justify-center gap-2">
                     {TESTIMONIALS.iter().enumerate().map(|(i, _)| view! {
@@ -473,7 +477,7 @@ fn Lokasi() -> impl IntoView {
                     <a
                         href=format!("https://wa.me/{WA_NUMBER}?text={}", urlencoding::encode("Halo Bakso Pak Amin, saya mau pesan."))
                         target="_blank" rel="noopener"
-                        class="rounded-full bg-green-500 px-6 py-3.5 text-center text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-green-600"
+                        class="rounded-full bg-green-700 px-6 py-3.5 text-center text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-green-800"
                     >
                         "Chat WhatsApp"
                     </a>
@@ -569,11 +573,13 @@ fn CartDrawer(cart: RwSignal<HashMap<u32, u32>>, cart_total: Memo<u32>, cart_ope
                                                     if *e > 0 { *e -= 1; }
                                                     if *e == 0 { c.remove(&id); }
                                                 })
+                                                aria-label=format!("Kurangi jumlah {}", name_of(id))
                                                 class="flex h-8 w-8 items-center justify-center rounded-full border border-stone-300 bg-white font-bold hover:border-brand-600 hover:text-brand-600"
                                             >"−"</button>
                                             <span class="min-w-5 text-center text-sm font-extrabold">{q}</span>
                                             <button
                                                 on:click=move |_| cart.update(|c| { *c.entry(id).or_insert(0) += 1; })
+                                                aria-label=format!("Tambah jumlah {}", name_of(id))
                                                 class="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 font-bold text-white hover:bg-brand-700"
                                             >"+"</button>
                                         </div>
@@ -591,8 +597,8 @@ fn CartDrawer(cart: RwSignal<HashMap<u32, u32>>, cart_total: Memo<u32>, cart_ope
                             href=checkout_url
                             target="_blank" rel="noopener"
                             class=("mt-4 block rounded-full py-3.5 text-center text-sm font-bold text-white transition", move || cart.get().is_empty())
-                            class:bg-green-500=move || !cart.get().is_empty()
-                            class:hover:bg-green-600=move || !cart.get().is_empty()
+                            class:bg-green-700=move || !cart.get().is_empty()
+                            class:hover:bg-green-800=move || !cart.get().is_empty()
                             class:bg-stone-300=move || cart.get().is_empty()
                             class:pointer-events-none=move || cart.get().is_empty()
                         >

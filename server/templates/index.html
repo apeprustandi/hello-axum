@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{{ title }}</title>
   <meta name="description" content="Bakso Pak Amin — Bakso sapi asli sejak 2004. Daging sapi pilihan, kuah kaldu 8 jam, tanpa pengawet. Pesan antar via WhatsApp." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preload" as="image" href="/assets/hero.webp" fetchpriority="high" />
+  <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/plus-jakarta-sans.woff2" crossorigin />
+  <link rel="modulepreload" href="/pkg/{{ js_file }}" />
   <link rel="stylesheet" href="/assets/app.css" />
 </head>
 <body class="bg-orange-50 text-stone-900 antialiased">
   <div id="root"></div>
   <!-- app.js adalah glue wasm-bindgen: harus di-import lalu init() dipanggil,
        kalau tidak WASM tidak pernah jalan dan halaman blank (17 Des 04:36).
-       init() tanpa argumen memuat app_bg.wasm di sebelah app.js (/pkg/). -->
+       Nama file ber-hash (Trunk filehash) diisi server saat startup. -->
   <script type="module">
-    import init from "/pkg/app.js";
-    init();
+    import init from "/pkg/{{ js_file }}";
+    init("/pkg/{{ wasm_file }}");
   </script>
 </body>
 </html>

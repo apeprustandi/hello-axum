@@ -1,3 +1,12 @@
 [workspace]
 members = ["server", "app"]
 resolver = "2"
+
+# Perkecil WASM (dan binary server): optimasi ukuran, LTO penuh,
+# satu codegen unit, tanpa panic unwinding, strip simbol.
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
