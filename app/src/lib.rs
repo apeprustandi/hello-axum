@@ -3,7 +3,6 @@ use leptos::task::spawn_local;
 use serde::Deserialize;
 use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
-use wasm_bindgen_futures::JsFuture;
 
 // Nomor WhatsApp pemesanan (ganti dengan nomor asli Bakso Pak Amin)
 const WA_NUMBER: &str = "6281234567890";
@@ -14,18 +13,12 @@ const EXTS: &[&str] = &[
     ".site", ".space", ".store", ".studio", ".tech", ".website",
 ];
 
-// Kurs perkiraan USD -> IDR untuk estimasi harga (ditampilkan dengan
-// label "perkiraan" supaya tidak dikira harga resmi).
-const USD_IDR: f64 = 16500.0;
-
 #[derive(Clone, PartialEq, Deserialize)]
 struct DomainResult {
     domain: String,
     tld: String,
     available: bool,
     premium: bool,
-    price: Option<f64>,
-    renewal_price: Option<f64>,
 }
 
 #[derive(Clone, PartialEq, Deserialize)]
@@ -33,18 +26,6 @@ struct CheckResponse {
     query: String,
     cached: bool,
     results: Vec<DomainResult>,
-}
-
-fn format_usd(n: f64) -> String {
-    if n.fract() == 0.0 {
-        format!("${:.0}", n)
-    } else {
-        format!("${:.2}", n)
-    }
-}
-
-fn format_idr_estimate(usd: f64) -> String {
-    format_rp((usd * USD_IDR).round() as u32)
 }
 
 // Versi URL gambar (?v=...). Naikkan tiap kali file gambar di assets/
@@ -229,8 +210,6 @@ fn DomainChecker() -> impl IntoView {
     let (results, set_results) = signal(Option::<CheckResponse>::None);
     let (loading, set_loading) = signal(false);
     let (error, set_error) = signal(Option::<String>::None);
-    let (only_available, set_only_available) = signal(false);
-    let (copied, set_copied) = signal(Option::<String>::None);
 
     let do_search = move |name: String| {
         let name = name.trim().to_lowercase();
@@ -291,61 +270,26 @@ fn DomainChecker() -> impl IntoView {
         }
     });
 
+    // Hanya yang tersedia (dan bukan premium) yang ditampilkan.
     let visible = move || {
         results
             .get()
             .map(|r| {
                 r.results
                     .into_iter()
-                    .filter(|d| !only_available.get() || d.available)
+                    .filter(|d| d.available && !d.premium)
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default()
     };
     let summary = move || {
-        results.get().map(|r| {
-            let avail: Vec<&DomainResult> = r.results.iter().filter(|d| d.available && !d.premium).collect();
-            let cheapest = avail
-                .iter()
-                .filter_map(|d| d.price)
-                .fold(f64::MAX, f64::min);
-            let cheapest_text = if cheapest == f64::MAX {
-                String::new()
-            } else {
-                format!(" · termurah {}", format_usd(cheapest))
-            };
-            format!(
-                "{} dari {} tersedia{}",
-                avail.len(),
-                r.results.len(),
-                cheapest_text
-            )
-        })
-    };
-
-    let copy_domain = move |domain: String| {
-        let d = domain.clone();
-        spawn_local(async move {
-            let mut ok = false;
-            if let Some(window) = web_sys::window() {
-                let clipboard = window.navigator().clipboard();
-                if JsFuture::from(clipboard.write_text(&d)).await.is_ok() {
-                    ok = true;
-                }
-            }
-            if ok {
-                set_copied.set(Some(d.clone()));
-                let d2 = d;
-                spawn_local(async move {
-                    gloo_timers::future::TimeoutFuture::new(1500).await;
-                    set_copied.update(|c| {
-                        if *c == Some(d2.clone()) {
-                            *c = None;
-                        }
-                    });
-                });
-            }
-        });
+        results
+            .get()
+            .map(|r| {
+                let n = r.results.iter().filter(|d| d.available && !d.premium).count();
+                format!("{} tersedia", n)
+            })
+            .unwrap_or_default()
     };
 
     view! {
@@ -358,7 +302,7 @@ fn DomainChecker() -> impl IntoView {
                     "Cek Domain"
                 </h1>
                 <p class="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-stone-600">
-                    "Ketik nama yang kamu mau — kami cek ketersediaannya di 16 ekstensi, lengkap dengan harga tahun pertama dan perpanjangan."
+                    "Ketik nama yang kamu mau — kami cek ketersediaannya di 16 ekstensi sekaligus."
                 </p>
             </div>
 
@@ -423,82 +367,36 @@ fn DomainChecker() -> impl IntoView {
 
             <Show when=move || results.get().is_some() && !loading.get()>
                 <div class="mt-10">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <p class="text-base font-extrabold">
-                            {move || summary().unwrap_or_default()}
-                            {move || results.get().map(|r| if r.cached { " · dari cache" } else { "" }).unwrap_or("")}
-                        </p>
-                        <label class="flex cursor-pointer items-center gap-2 text-sm font-semibold text-stone-700">
-                            <input
-                                type="checkbox"
-                                prop:checked=move || only_available.get()
-                                on:change=move |ev| set_only_available.set(event_target_checked(&ev))
-                                class="h-4 w-4 accent-red-600"
-                            />
-                            "Hanya yang tersedia"
-                        </label>
-                    </div>
-                    <div class="mt-5 grid gap-4 sm:grid-cols-2">
-                        <For
-                            each=visible
-                            key=|d| d.domain.clone()
-                            children=move |d| {
-                                let domain = StoredValue::new(d.domain.clone());
-                                let domain_for_check = d.domain.clone();
-                                let is_copied = Memo::new(move |_| {
-                                    copied.get() == Some(domain_for_check.clone())
-                                });
-                                view! {
-                                    <article class="rounded-3xl border border-orange-100 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl">
-                                        <div class="flex items-start justify-between gap-3">
+                    <p class="text-base font-extrabold">
+                        {move || summary()}
+                    </p>
+                    <Show
+                        when=move || !visible().is_empty()
+                        fallback=|| view! {
+                            <div class="mt-5 rounded-3xl border border-orange-100 bg-white p-6 text-center shadow-sm">
+                                <p class="font-bold">"Tidak ada yang tersedia"</p>
+                                <p class="mt-1 text-sm text-stone-600">"Semua 16 ekstensi sudah terpakai untuk nama ini. Coba nama lain."</p>
+                            </div>
+                        }
+                    >
+                        <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                            <For
+                                each=visible
+                                key=|d| d.domain.clone()
+                                children=move |d| {
+                                    view! {
+                                        <article class="flex items-center justify-between gap-3 rounded-3xl border border-orange-100 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl">
                                             <div>
                                                 <p class="text-base font-extrabold leading-snug break-all">{d.domain.clone()}</p>
                                                 <p class="mt-1 text-xs font-semibold text-stone-600">{d.tld.clone()}</p>
                                             </div>
-                                            {if d.available && !d.premium {
-                                                view! { <span class="whitespace-nowrap rounded-full bg-green-100 px-3 py-1 text-xs font-extrabold text-green-800">"Tersedia"</span> }.into_any()
-                                            } else if d.premium {
-                                                view! { <span class="whitespace-nowrap rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-800">"Premium"</span> }.into_any()
-                                            } else {
-                                                view! { <span class="whitespace-nowrap rounded-full bg-stone-200 px-3 py-1 text-xs font-extrabold text-stone-700">"Terpakai"</span> }.into_any()
-                                            }}
-                                        </div>
-                                        <div class="mt-4 flex items-end justify-between gap-3">
-                                            <div>
-                                                {match (d.price, d.renewal_price) {
-                                                    (Some(p), Some(r)) => view! {
-                                                        <p class="text-lg font-extrabold text-brand-600">{format_usd(p)}<span class="text-xs font-semibold text-stone-600">" /thn pertama"</span></p>
-                                                        <p class="mt-0.5 text-xs text-stone-600">{format!("Perpanjang {}/thn · ≈ {}*", format_usd(r), format_idr_estimate(p))}</p>
-                                                    }.into_any(),
-                                                    (Some(p), None) => view! {
-                                                        <p class="text-lg font-extrabold text-brand-600">{format_usd(p)}<span class="text-xs font-semibold text-stone-600">" /thn pertama"</span></p>
-                                                        <p class="mt-0.5 text-xs text-stone-600">{format!("≈ {}*", format_idr_estimate(p))}</p>
-                                                    }.into_any(),
-                                                    _ => view! {
-                                                        <p class="text-sm font-semibold text-stone-600">"Harga tidak ditampilkan"</p>
-                                                    }.into_any(),
-                                                }}
-                                            </div>
-                                            <Show when=move || d.available && !d.premium>
-                                                <button
-                                                    on:click=move |_| copy_domain(domain.get_value())
-                                                    class="rounded-full bg-stone-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
-                                                >
-                                                    {move || if is_copied.get() { "Disalin ✓" } else { "Salin" }}
-                                                </button>
-                                            </Show>
-                                        </div>
-                                    </article>
+                                            <span class="whitespace-nowrap rounded-full bg-green-100 px-3 py-1 text-xs font-extrabold text-green-800">"Tersedia"</span>
+                                        </article>
+                                    }
                                 }
-                            }
-                        />
-                    </div>
-                    <p class="mt-6 text-center text-xs text-stone-600">
-                        "* Estimasi rupiah memakai kurs perkiraan Rp16.500 per dolar. Harga asli dalam dolar AS, sesuai Vercel Registrar."
-                    </p>
-                    <p class="mt-2 text-center text-xs text-stone-600">
-                        "Ekstensi .app, .dev, .online, .site, .space, .store, .tech, dan .website bisa diklaim gratis dengan slot Pro Vercel."
-                    </p>
+                            />
+                        </div>
+                    </Show>
                 </div>
             </Show>
 
