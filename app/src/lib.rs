@@ -6,6 +6,12 @@ use wasm_bindgen::prelude::*;
 // Nomor WhatsApp pemesanan (ganti dengan nomor asli Bakso Pak Amin)
 const WA_NUMBER: &str = "6281234567890";
 
+// Versi URL gambar (?v=...). Naikkan tiap kali file gambar di assets/
+// diganti, supaya browser + edge cache tidak menyajikan gambar lama
+// (kasus putaran 2: desktop masih mengukur webp lama 720x389 padahal
+// file baru 400x400 sudah live karena URL sama + cache 1 tahun).
+const IMG_V: &str = "r3";
+
 #[derive(Clone, PartialEq)]
 struct MenuItem {
     id: u32,
@@ -183,7 +189,7 @@ fn Hero() -> impl IntoView {
             </div>
             <div class="reveal relative">
                 <div class="overflow-hidden rounded-[2rem] shadow-2xl shadow-orange-900/20">
-                    <img src="/assets/hero.webp" alt="Semangkuk bakso Pak Amin" fetchpriority="high" width="640" height="480" class="h-80 w-full object-cover sm:h-96 lg:h-[28rem]" />
+                    <img src=format!("/assets/hero.webp?v={}", IMG_V) alt="Semangkuk bakso Pak Amin" fetchpriority="high" width="640" height="480" class="h-80 w-full object-cover sm:h-96 lg:h-[28rem]" />
                 </div>
                 <div class="animate-float absolute -left-3 top-8 rounded-2xl bg-white px-4 py-3 shadow-xl sm:-left-6">
                     <p class="text-xs font-semibold text-stone-600">"Kuah kaldu"</p>
@@ -339,9 +345,12 @@ fn MenuCard(item: MenuItem, cart: RwSignal<HashMap<u32, u32>>, show_toast: impl 
         <article class="reveal overflow-hidden rounded-3xl border border-orange-100 bg-cream shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
             <div class="relative h-48">
                 {match item.img {
-                    Some(src) => view! {
+                    Some(src) => {
+                        let src = format!("{}?v={}", src, IMG_V);
+                        view! {
                         <img src=src alt=item.name loading="lazy" decoding="async" width="400" height="400" class="h-full w-full object-cover" />
-                    }.into_any(),
+                    }.into_any()
+                    }
                     None => view! {
                         <div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-600 via-red-500 to-amber-500">
                             <span class="text-7xl font-extrabold text-white/90">{item.name.chars().next().unwrap_or('B')}</span>
