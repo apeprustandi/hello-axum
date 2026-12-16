@@ -1,0 +1,7 @@
+services:
+  hello-axum:
+    build: .
+    container_name: hello-axum
+    ports:
+      - "3005:3000"
+    restart: unless-stopped
