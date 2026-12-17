@@ -22,8 +22,8 @@ menjadi pemeriksa domain (landing page bakso + gambarnya dihapus).
 
 Halaman pemeriksa domain, seperti repo `cek-domain-api` tapi lebih lengkap:
 
-- `GET /` — halaman interaktif (Leptos). Rute lama `/domain` juga
-  menyajikan halaman yang sama (tanpa redirect); rute utamanya `/`.
+- `GET /` — halaman interaktif (Leptos). Hanya dari `/`; rute `/domain`
+  sudah dihapus.
 - `GET /api/domain/check?domain=<nama>` — API server: memanggil
   `POST https://api.vercel.com/v1/registrar/domains/search` (tanpa token)
   untuk 16 ekstensi sekaligus (`.agency` `.app` `.co` `.company` `.dev`

@@ -296,9 +296,6 @@ async fn main() {
 
     let app = Router::new()
         .route("/", get(index))
-        // Rute utama pemeriksa domain adalah /; /domain juga menyajikan
-        // halaman yang sama (tanpa redirect).
-        .route("/domain", get(index))
         .route("/api/domain/check", get(check_domain))
         .nest_service("/pkg", ServeDir::new("dist"))
         .nest_service("/assets", ServeDir::new("assets"))
