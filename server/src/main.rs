@@ -3,7 +3,7 @@ use axum::{
     extract::{Query, State},
     http::{header, Request, StatusCode},
     middleware::{self, Next},
-    response::{Html, IntoResponse, Json, Redirect, Response},
+    response::{Html, IntoResponse, Json, Response},
     routing::get,
     Router,
 };
@@ -248,12 +248,6 @@ async fn index(State(state): State<AppState>) -> Html<String> {
     Html(page.render().expect("gagal render template"))
 }
 
-/// /domain adalah rute lama pemeriksa domain — sekarang pemeriksa domain
-/// adalah halaman utama (/), jadi /domain dialihkan permanen ke /.
-async fn domain_redirect() -> Redirect {
-    Redirect::permanent("/")
-}
-
 /// Header cache untuk aset statis:
 /// - /pkg/* (JS/WASM ber-hash, immutable): 1 tahun + immutable.
 /// - /assets/app.css (1 tahun + immutable; dipertahankan walau sejak
@@ -302,7 +296,9 @@ async fn main() {
 
     let app = Router::new()
         .route("/", get(index))
-        .route("/domain", get(domain_redirect))
+        // Rute utama pemeriksa domain adalah /; /domain juga menyajikan
+        // halaman yang sama (tanpa redirect).
+        .route("/domain", get(index))
         .route("/api/domain/check", get(check_domain))
         .nest_service("/pkg", ServeDir::new("dist"))
         .nest_service("/assets", ServeDir::new("assets"))
