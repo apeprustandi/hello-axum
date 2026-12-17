@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{{ title }}</title>
   <meta name="description" content="{{ description }}" />
-  {% if preload_hero %}<link rel="preload" as="image" href="/assets/hero.webp?v=r3" fetchpriority="high" />{% endif %}
   <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/plus-jakarta-sans.woff2" crossorigin />
   <link rel="modulepreload" href="/pkg/{{ js_file }}" />
   <link rel="preload" href="/pkg/{{ wasm_file }}" as="fetch" type="application/wasm" crossorigin />
@@ -14,7 +13,7 @@
        yang dibaca server saat startup; tampil mentah via filter safe. -->
   <style>{{ css|safe }}</style>
 </head>
-<body class="bg-orange-50 text-stone-900 antialiased">
+<body class="bg-slate-50 text-stone-900 antialiased">
   <div id="root"></div>
   <!-- app.js adalah glue wasm-bindgen: harus di-import lalu init() dipanggil,
        kalau tidak WASM tidak pernah jalan dan halaman blank (17 Des 04:36).

@@ -3,7 +3,7 @@ use axum::{
     extract::{Query, State},
     http::{header, Request, StatusCode},
     middleware::{self, Next},
-    response::{Html, IntoResponse, Json, Response},
+    response::{Html, IntoResponse, Json, Redirect, Response},
     routing::get,
     Router,
 };
@@ -123,7 +123,7 @@ async fn check_domain(
     };
     let Some(name) = clean_name(&q.domain) else {
         return Err(err(
-            "Nama domain tidak valid. Pakai huruf, angka, dan tanda hubung saja (contoh: baksoamin).",
+            "Nama domain tidak valid. Pakai huruf, angka, dan tanda hubung saja (contoh: tokoku).",
         ));
     };
 
@@ -232,8 +232,6 @@ fn find_dist_file(prefix: &str, suffix: &str, fallback: &str) -> String {
 struct IndexTemplate {
     title: &'static str,
     description: &'static str,
-    /// Halaman /domain tidak butuh gambar hero — jangan preload.
-    preload_hero: bool,
     js_file: String,
     wasm_file: String,
     css: String,
@@ -241,9 +239,8 @@ struct IndexTemplate {
 
 async fn index(State(state): State<AppState>) -> Html<String> {
     let page = IndexTemplate {
-        title: "Bakso Pak Amin — Bakso Sapi Asli Sejak 2004",
-        description: "Bakso Pak Amin — Bakso sapi asli sejak 2004. Daging sapi pilihan, kuah kaldu 8 jam, tanpa pengawet. Pesan antar via WhatsApp.",
-        preload_hero: true,
+        title: "Cek Domain — Cari Nama Domain Tersedia",
+        description: "Cek ketersediaan nama domain di 16 ekstensi sekaligus — hanya yang tersedia yang ditampilkan.",
         js_file: state.js_file.to_string(),
         wasm_file: state.wasm_file.to_string(),
         css: state.css.to_string(),
@@ -251,16 +248,10 @@ async fn index(State(state): State<AppState>) -> Html<String> {
     Html(page.render().expect("gagal render template"))
 }
 
-async fn domain_page(State(state): State<AppState>) -> Html<String> {
-    let page = IndexTemplate {
-        title: "Cek Domain — Cari Nama Domain Tersedia",
-        description: "Cek ketersediaan nama domain di 16 ekstensi sekaligus, lengkap dengan harga tahun pertama dan perpanjangan.",
-        preload_hero: false,
-        js_file: state.js_file.to_string(),
-        wasm_file: state.wasm_file.to_string(),
-        css: state.css.to_string(),
-    };
-    Html(page.render().expect("gagal render template"))
+/// /domain adalah rute lama pemeriksa domain — sekarang pemeriksa domain
+/// adalah halaman utama (/), jadi /domain dialihkan permanen ke /.
+async fn domain_redirect() -> Redirect {
+    Redirect::permanent("/")
 }
 
 /// Header cache untuk aset statis:
@@ -311,7 +302,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/", get(index))
-        .route("/domain", get(domain_page))
+        .route("/domain", get(domain_redirect))
         .route("/api/domain/check", get(check_domain))
         .nest_service("/pkg", ServeDir::new("dist"))
         .nest_service("/assets", ServeDir::new("assets"))

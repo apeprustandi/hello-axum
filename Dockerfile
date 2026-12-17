@@ -18,8 +18,8 @@ COPY assets ./assets
 # - Font Plus Jakarta Sans self-hosted: SATU file variable font (sumbu wght
 #   200-800) mencakup semua weight; Google menyajikan URL yang sama untuk
 #   tiap weight, jadi cukup satu file, bukan lima.
-# - Gambar WebP final SUDAH di-commit di assets/ (dibuat lokal dengan Pillow,
-#   hero 640x480 + menu 400x400) — tidak lagi dikonversi saat build.
+# - assets/app.css: hasil kompilasi Tailwind (langkah di bawah); dibaca
+#   server saat startup lalu di-inline ke <style> di template HTML.
 RUN mkdir -p assets/fonts \
     && curl -fsSL -o assets/fonts/plus-jakarta-sans.woff2 https://fonts.gstatic.com/s/plusjakartasans/v12/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yw.woff2
 RUN bun install
