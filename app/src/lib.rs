@@ -36,6 +36,14 @@ pub fn App() -> impl IntoView {
     }
 }
 
+/// Entry point WASM: tanpa ini tidak ada yang me-mount App ke <body>,
+/// dan LTO membuang semua komponen sebagai dead code (wasm jadi stub
+/// ~54 KB, halaman blank — kejadian 17 Des 07:52).
+#[wasm_bindgen(start)]
+pub fn main() {
+    mount_to_body(App);
+}
+
 #[component]
 fn Navbar() -> impl IntoView {
     view! {
